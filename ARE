@@ -1,0 +1,208 @@
+-- LocalScript: Code Manager GUI (เพิ่มปุ่มรีเซ็ตสคริปต์)
+local Players = game:GetService("Players")
+local setclipboard = setclipboard or print
+
+local player = Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+
+-- 1. สร้าง ScreenGui
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "CustomCodeGUI"
+screenGui.ResetOnSpawn = false
+screenGui.Parent = playerGui
+
+-- 2. ปุ่มรูปภาพสำหรับเปิด/ปิด (Asset ID: 47433)
+local toggleBtn = Instance.new("ImageButton")
+toggleBtn.Name = "ToggleButton"
+toggleBtn.Size = UDim2.new(0, 50, 0, 50)
+toggleBtn.Position = UDim2.new(0, 20, 0.5, -25)
+toggleBtn.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+toggleBtn.BackgroundTransparency = 0.3
+toggleBtn.Image = "rbxassetid://47433"
+toggleBtn.Active = true
+toggleBtn.Draggable = true
+toggleBtn.Parent = screenGui
+
+local toggleCorner = Instance.new("UICorner")
+toggleCorner.CornerRadius = UDim.new(1, 0)
+toggleCorner.Parent = toggleBtn
+
+local toggleStroke = Instance.new("UIStroke")
+toggleStroke.Color = Color3.fromRGB(0, 150, 255)
+toggleStroke.Thickness = 2
+toggleStroke.Parent = toggleBtn
+
+-- 3. กล่องเมนูหลัก (Main Frame)
+local mainFrame = Instance.new("Frame")
+mainFrame.Name = "MainFrame"
+mainFrame.Size = UDim2.new(0, 250, 0, 340)
+mainFrame.Position = UDim2.new(0.5, -125, 0.5, -170)
+mainFrame.BackgroundColor3 = Color3.fromRGB(22, 22, 26)
+mainFrame.BorderSizePixel = 0
+mainFrame.Active = true
+mainFrame.Draggable = true
+mainFrame.Visible = true
+mainFrame.Parent = screenGui
+
+local mainCorner = Instance.new("UICorner")
+mainCorner.CornerRadius = UDim.new(0, 8)
+mainCorner.Parent = mainFrame
+
+toggleBtn.MouseButton1Click:Connect(function()
+    mainFrame.Visible = not mainFrame.Visible
+end)
+
+-- 4. ช่องสำหรับวางโค้ด (TextBox)
+local codeBox = Instance.new("TextBox")
+codeBox.Name = "CodeInput"
+codeBox.Size = UDim2.new(0.9, 0, 0, 40)
+codeBox.Position = UDim2.new(0.05, 0, 0.03, 0)
+codeBox.BackgroundColor3 = Color3.fromRGB(35, 35, 42)
+codeBox.TextColor3 = Color3.fromRGB(200, 200, 200)
+codeBox.PlaceholderText = "วางโค้ดที่นี่..."
+codeBox.Text = ""
+codeBox.TextSize = 14
+codeBox.Font = Enum.Font.SourceSans
+codeBox.ClearTextOnFocus = false
+codeBox.MultiLine = true
+codeBox.Parent = mainFrame
+
+local boxCorner = Instance.new("UICorner")
+boxCorner.CornerRadius = UDim.new(0, 6)
+boxCorner.Parent = codeBox
+
+-- 5. ScrollingFrame สำหรับใส่ปุ่ม (ขยายพื้นที่รองรับ 6 ปุ่ม)
+local scrollFrame = Instance.new("ScrollingFrame")
+scrollFrame.Name = "ButtonScroll"
+scrollFrame.Size = UDim2.new(0.9, 0, 0, 270)
+scrollFrame.Position = UDim2.new(0.05, 0, 0.17, 0)
+scrollFrame.BackgroundTransparency = 1
+scrollFrame.BorderSizePixel = 0
+scrollFrame.CanvasSize = UDim2.new(0, 0, 0, 290)
+scrollFrame.ScrollBarThickness = 4
+scrollFrame.Parent = mainFrame
+
+local listLayout = Instance.new("UIListLayout")
+listLayout.Parent = scrollFrame
+listLayout.SortOrder = Enum.SortOrder.LayoutOrder
+listLayout.Padding = UDim.new(0, 6)
+
+-- ตัวแปรระบบ
+local savedHistory = {}
+local autoRunEnabled = false
+local autoRunSpeed = 0.05 
+
+-- ฟังก์ชันสร้างปุ่มคำสั่ง (รองรับการกำหนดสีตัวอักษร)
+local function createButton(text, bgColor, order, textColor)
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(1, -6, 0, 40)
+    btn.BackgroundColor3 = bgColor
+    btn.Text = text
+    btn.TextColor3 = textColor or Color3.fromRGB(255, 255, 255)
+    btn.Font = Enum.Font.SourceSansBold
+    btn.TextSize = 15
+    btn.LayoutOrder = order
+    btn.Parent = scrollFrame
+
+    local btnCorner = Instance.new("UICorner")
+    btnCorner.CornerRadius = UDim.new(0, 6)
+    btnCorner.Parent = btn
+
+    return btn
+end
+
+-- สร้างปุ่มตามรายการ
+local btn1 = createButton("1. คัดลอกโค้ด", Color3.fromRGB(0, 102, 255), 1)
+local btn2 = createButton("2. รันโค้ด 1 ครั้ง", Color3.fromRGB(0, 153, 0), 2)
+local btn3 = createButton("3. บันทึกโค้ด", Color3.fromRGB(70, 70, 70), 3)
+local btn4 = createButton("4. ประวัติบันทึก", Color3.fromRGB(128, 0, 128), 4)
+local btn5 = createButton("5. รันรัวๆ: OFF", Color3.fromRGB(204, 0, 0), 5)
+-- 📌 ปุ่ม 6: สีเหลือง ตัวอักษรสีแดง
+local btn6 = createButton("6. รีเซ็ตสคริปต์", Color3.fromRGB(255, 215, 0), 6, Color3.fromRGB(200, 0, 0))
+
+---
+
+-- 📌 ปุ่ม 1: คัดลอกโค้ด
+btn1.MouseButton1Click:Connect(function()
+    if codeBox.Text ~= "" then
+        setclipboard(codeBox.Text)
+        print("[System]: คัดลอกโค้ดแล้ว")
+    end
+end)
+
+-- ฟังก์ชันรันโค้ด
+local function executeCode()
+    local code = codeBox.Text
+    if code ~= "" then
+        local success, err = pcall(function()
+            local func = loadstring(code)
+            if func then
+                func()
+            end
+        end)
+        if not success then
+            warn("[Execution Error]: " .. tostring(err))
+        end
+    end
+end
+
+-- 📌 ปุ่ม 2: รันโค้ด 1 ครั้ง
+btn2.MouseButton1Click:Connect(function()
+    executeCode()
+end)
+
+-- 📌 ปุ่ม 3: บันทึกโค้ด
+btn3.MouseButton1Click:Connect(function()
+    if codeBox.Text ~= "" then
+        table.insert(savedHistory, codeBox.Text)
+        print("[System]: บันทึกโค้ดเรียบร้อย")
+    end
+end)
+
+-- 📌 ปุ่ม 4: ประวัติบันทึก
+btn4.MouseButton1Click:Connect(function()
+    print("=== ประวัติการบันทึกโค้ด ===")
+    if #savedHistory == 0 then
+        print("ยังไม่มีประวัติที่บันทึกไว้")
+    else
+        for i, v in ipairs(savedHistory) do
+            print(string.format("[%d]: %s", i, v))
+        end
+    end
+    print("=========================")
+end)
+
+-- 📌 ปุ่ม 5: เปิด/ปิดการรันอัตโนมัติ
+btn5.MouseButton1Click:Connect(function()
+    autoRunEnabled = not autoRunEnabled
+    
+    if autoRunEnabled then
+        btn5.Text = "5. รันรัวๆ: ON"
+        btn5.BackgroundColor3 = Color3.fromRGB(0, 153, 0)
+        
+        task.spawn(function()
+            while autoRunEnabled do
+                executeCode()
+                task.wait(autoRunSpeed)
+            end
+        end)
+    else
+        btn5.Text = "5. รันรัวๆ: OFF"
+        btn5.BackgroundColor3 = Color3.fromRGB(204, 0, 0)
+    end
+end)
+
+-- 📌 ปุ่ม 6: รีเซ็ตสคริปต์ (สีเหลือง/อักษรแดง)
+btn6.MouseButton1Click:Connect(function()
+    codeBox.Text = "" -- ล้างช่องวางโค้ด
+    savedHistory = {} -- ล้างประวัติบันทึก
+    
+    -- ปิดการรันรัวๆ หากเปิดอยู่
+    if autoRunEnabled then
+        autoRunEnabled = false
+        btn5.Text = "5. รันรัวๆ: OFF"
+        btn5.BackgroundColor3 = Color3.fromRGB(204, 0, 0)
+    end
+    
+    print("[System]: รีเซ็ตระบบและล้างโค้ดเรียบร้อยแล้ว")
+end)
